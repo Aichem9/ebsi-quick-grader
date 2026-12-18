@@ -43,7 +43,14 @@ export default function TeacherPage() {
 
   const loadMe = useCallback(() => {
     fetch("/api/admin/me")
-      .then(async (r) => (r.ok ? setMe(await r.json()) : setMe(null)))
+      .then(async (r) => {
+        if (r.ok) return setMe(await r.json());
+        if (r.status === 403) {
+          await browserClient().auth.signOut();
+          alert("교사 명단에 없는 계정입니다. 관리자에게 등록을 요청하세요.");
+        }
+        setMe(null);
+      })
       .catch(() => setMe(null));
   }, []);
   useEffect(loadMe, [loadMe]);

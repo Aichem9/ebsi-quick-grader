@@ -22,8 +22,12 @@
 
 ## 설치 순서
 
-1. Supabase 프로젝트를 만들고 `supabase/migrations/0001_init.sql`을 SQL Editor에서 실행한다.
-2. Supabase > Authentication > Users > Add user에서 교사 계정(이메일·비밀번호)을 만든다. Authentication > Sign In / Providers에서 회원가입(Allow new users to sign up)은 끈다.
+1. Supabase 프로젝트를 만들고 `supabase/migrations/`의 SQL 파일을 번호 순서대로 SQL Editor에서 실행한다.
+2. Supabase > Authentication > Users > Add user에서 교사 계정(이메일·비밀번호)을 만들고, 같은 이메일을 `teachers` 표에 넣는다.
+   ```sql
+   insert into public.teachers(email, name, subject) values ('teacher@school.kr', '홍길동', '국어');
+   ```
+   `teachers` 표에 없는 계정은 로그인해도 교사 화면을 쓸 수 없다. Authentication > Sign In / Providers에서 회원가입(Allow new users to sign up)도 끄는 것을 권장한다.
 3. Vercel에서 이 저장소를 Import하고 `.env.example`의 환경 변수를 넣은 뒤 배포한다.
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Supabase > Project Settings > API
    - `SUPABASE_SERVICE_ROLE_KEY`: 같은 화면의 secret(service_role) 키. 절대 공개하지 않는다.

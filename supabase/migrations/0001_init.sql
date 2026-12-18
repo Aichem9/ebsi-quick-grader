@@ -49,6 +49,7 @@ create index if not exists idx_questions_exam on public.questions(exam_id);
 create index if not exists idx_submissions_exam on public.submissions(exam_id, submitted_at);
 create index if not exists idx_submissions_student on public.submissions(exam_id, class_name, student_code);
 create index if not exists idx_responses_submission on public.responses(submission_id);
+create index if not exists idx_exams_created_by on public.exams(created_by);
 
 alter table public.exams enable row level security;
 alter table public.questions enable row level security;
