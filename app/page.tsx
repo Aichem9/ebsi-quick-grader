@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { circled, type Detail } from "@/lib/grading";
 import { sortSubjects } from "@/lib/subjects";
+import { OmrSheet } from "./omr";
 
 type Exam = {
   id: number;
@@ -120,43 +121,34 @@ export default function StudentPage() {
             <p className="caption">이 시험에는 문제 PDF가 등록되지 않았습니다. 선생님이 나눠 준 문제지를 이용하세요.</p>
           )}
 
-          <div className="card">
-            <div className="row">
-              <div>
-                <label>학급</label>
-                <input type="text" placeholder="예: 2-3" value={className} onChange={(e) => setClassName(e.target.value)} />
-              </div>
-              <div>
-                <label>응시코드</label>
-                <input type="text" placeholder="예: 2307" value={studentCode} onChange={(e) => setStudentCode(e.target.value)} />
-              </div>
-            </div>
-            <h2>답안 입력</h2>
-            <div className="q-grid">
-              {Array.from({ length: exam.question_count }, (_, i) => i + 1).map((n) => (
-                <div className="q-item" key={n}>
-                  <div className="num">{n}번</div>
-                  <div className="choices">
-                    {[1, 2, 3, 4, 5].map((c) => (
-                      <button
-                        type="button"
-                        key={c}
-                        className={`choice ${answers[n] === c ? "on" : ""}`}
-                        onClick={() => setAnswers({ ...answers, [n]: c })}
-                        aria-pressed={answers[n] === c}
-                      >
-                        {circled(c)}
-                      </button>
-                    ))}
-                  </div>
+          <OmrSheet
+            title={exam.title}
+            subject={exam.subject}
+            count={exam.question_count}
+            answers={answers}
+            className={className}
+            studentCode={studentCode}
+            onClassName={setClassName}
+            onStudentCode={setStudentCode}
+            onMark={(n, c) => {
+              const next = { ...answers };
+              if (next[n] === c) delete next[n];
+              else next[n] = c;
+              setAnswers(next);
+              setResult(null);
+            }}
+            footer={
+              <>
+                <div className="omr-progress">
+                  마킹 {Object.keys(answers).length} / {exam.question_count}
                 </div>
-              ))}
-            </div>
-            {error && <div className="error">{error}</div>}
-            <button className="btn primary full" onClick={submit} disabled={busy}>
-              {busy ? "채점 중…" : "답안 제출 및 채점"}
-            </button>
-          </div>
+                {error && <div className="error">{error}</div>}
+                <button className="btn primary full omr-submit" onClick={submit} disabled={busy}>
+                  {busy ? "채점 중…" : "답안 제출 및 채점"}
+                </button>
+              </>
+            }
+          />
         </>
       )}
       {!exam && error && <div className="error">{error}</div>}
@@ -169,19 +161,18 @@ export default function StudentPage() {
             <div className="metric"><div className="k">정답 수</div><div className="v">{result.correct_count}/{result.question_count}</div></div>
             <div className="metric"><div className="k">응시 횟수</div><div className="v">{result.attempt}회</div></div>
           </div>
-          <table style={{ marginTop: 16 }}>
-            <thead><tr><th>문항</th><th>내 답</th><th>정답</th><th>결과</th></tr></thead>
-            <tbody>
-              {result.details.map((d) => (
-                <tr key={d.question_number} className={d.is_correct ? "" : "bad"}>
-                  <td>{d.question_number}</td>
-                  <td>{circled(d.selected_answer)}</td>
-                  <td>{circled(d.correct_answer)}</td>
-                  <td>{d.is_correct ? "정답" : "오답"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div style={{ marginTop: 16 }}>
+            <OmrSheet
+              title={result.exam_title}
+              subject={exam?.subject ?? ""}
+              count={result.question_count}
+              answers={Object.fromEntries(result.details.map((d) => [d.question_number, d.selected_answer]))}
+              graded={result.details}
+              className={className}
+              studentCode={studentCode}
+              score={result.score}
+            />
+          </div>
           {result.details.some((d) => !d.is_correct) ? (
             <>
               <h2>오답 해설</h2>

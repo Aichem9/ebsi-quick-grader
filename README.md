@@ -23,11 +23,10 @@
 ## 설치 순서
 
 1. Supabase 프로젝트를 만들고 `supabase/migrations/`의 SQL 파일을 번호 순서대로 SQL Editor에서 실행한다.
-2. Supabase > Authentication > Users > Add user에서 교사 계정(이메일·비밀번호)을 만들고, 같은 이메일을 `teachers` 표에 넣는다.
-   ```sql
-   insert into public.teachers(email, name, subject) values ('teacher@school.kr', '홍길동', '국어');
-   ```
-   `teachers` 표에 없는 계정은 로그인해도 교사 화면을 쓸 수 없다. Authentication > Sign In / Providers에서 회원가입(Allow new users to sign up)도 끄는 것을 권장한다.
+2. 교사 계정은 앱에서 만든다. `/teacher`의 「교사 등록」에서 이름·교과·이메일·비밀번호(8자 이상)를 넣으면 `승인 대기` 상태로 등록된다. 관리자가 「교사 승인」 탭에서 승인해야 교사 화면을 쓸 수 있다.
+   - 첫 관리자는 `0003_teacher_approval.sql` 맨 아래의 이메일로 지정한다(미리 승인·관리자 상태로 들어가 있어 등록하자마자 로그인된다).
+   - 관리자는 다른 교사를 승인·거절·삭제하고 관리자로 지정할 수 있다.
+   - Supabase > Authentication > Sign In / Providers에서 공개 회원가입(Allow new users to sign up)은 꺼도 된다. 교사 등록은 서버가 처리한다.
 3. Vercel에서 이 저장소를 Import하고 `.env.example`의 환경 변수를 넣은 뒤 배포한다.
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Supabase > Project Settings > API
    - `SUPABASE_SERVICE_ROLE_KEY`: 같은 화면의 secret(service_role) 키. 절대 공개하지 않는다.
@@ -35,12 +34,13 @@
 
 ## 사용 방법
 
-- 학생: `/`에서 과목·시험을 고르고 학급·응시코드·답안을 입력해 제출한다.
+- 학생: `/`에서 과목·시험을 고르고 OMR 답안지에 학급·응시코드를 쓰고 답란을 마킹해 제출한다. 채점 결과도 OMR 답안지 위에 정답 O, 오답 빗금, 정답 칸 동그라미로 표시된다.
 - 교사: `/teacher`에서 로그인한다.
   - 시험 PDF 등록: 정답 PDF(필수), 문제 PDF·해설 PDF(선택)를 올리고 분석 결과를 검토한 뒤 저장한다. PDF는 브라우저에서 Supabase Storage로 바로 올라가므로 Vercel의 요청 크기 제한(4.5MB)에 걸리지 않는다. 정답·해설 PDF는 분석 뒤 지운다.
   - 학급 분석: 응시자 수, 평균·최고·최저, 문항별 오답률, 학생별 결과 CSV.
   - CSV 일괄 입력: `class_name,student_code,q1,q2,…` 형식(종이 답안지 입력용).
   - 시험 설정: 공개 여부, 재응시 정책(최근·최초·최고·연습), 시험 삭제.
+  - 교사 승인(관리자만): 등록 신청 승인·거절, 관리자 지정, 계정 삭제.
 
 ## 개발
 

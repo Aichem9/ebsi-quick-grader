@@ -38,26 +38,41 @@ function downloadCsv(name: string, rows: Record<string, unknown>[]) {
   URL.revokeObjectURL(url);
 }
 
+type Me = { email: string; name: string; status: string; isAdmin: boolean; claude: boolean };
+
 export default function TeacherPage() {
-  const [me, setMe] = useState<{ email: string; claude: boolean } | null | undefined>(undefined);
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
 
   const loadMe = useCallback(() => {
     fetch("/api/admin/me")
-      .then(async (r) => {
-        if (r.ok) return setMe(await r.json());
-        if (r.status === 403) {
-          await browserClient().auth.signOut();
-          alert("교사 명단에 없는 계정입니다. 관리자에게 등록을 요청하세요.");
-        }
-        setMe(null);
-      })
+      .then(async (r) => setMe(r.ok ? await r.json() : null))
       .catch(() => setMe(null));
   }, []);
   useEffect(loadMe, [loadMe]);
 
+  const logout = async () => {
+    await browserClient().auth.signOut();
+    setMe(null);
+  };
+
   if (me === undefined) return <div className="info">확인 중입니다…</div>;
-  if (me === null) return <Login onDone={loadMe} />;
-  return <Dashboard me={me} onLogout={async () => { await browserClient().auth.signOut(); setMe(null); }} />;
+  if (me === null) return <Entry onDone={loadMe} />;
+  if (me.status !== "approved") return <Waiting me={me} onLogout={logout} onRetry={loadMe} />;
+  return <Dashboard me={me} onLogout={logout} />;
+}
+
+function Entry({ onDone }: { onDone: () => void }) {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  return (
+    <>
+      <h1>🔐 교사 관리</h1>
+      <div className="tabs" style={{ maxWidth: 460 }}>
+        <button className={`tab ${mode === "login" ? "on" : ""}`} onClick={() => setMode("login")}>로그인</button>
+        <button className={`tab ${mode === "register" ? "on" : ""}`} onClick={() => setMode("register")}>교사 등록</button>
+      </div>
+      {mode === "login" ? <Login onDone={onDone} /> : <Register onDone={() => setMode("login")} />}
+    </>
+  );
 }
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -70,31 +85,118 @@ function Login({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const { error } = await browserClient().auth.signInWithPassword({ email, password });
+    const { error } = await browserClient().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setBusy(false);
     if (error) return setError("이메일 또는 비밀번호가 올바르지 않습니다.");
     onDone();
   }
 
   return (
+    <form className="card" onSubmit={login} style={{ maxWidth: 460 }}>
+      <label>이메일</label>
+      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
+      <label>비밀번호</label>
+      <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+      {error && <div className="error">{error}</div>}
+      <button className="btn primary full" disabled={busy}>{busy ? "로그인 중…" : "로그인"}</button>
+      <p className="caption" style={{ marginTop: 12 }}>처음 쓰는 선생님은 「교사 등록」에서 계정을 만든 뒤 관리자 승인을 받는다.</p>
+    </form>
+  );
+}
+
+function Register({ onDone }: { onDone: () => void }) {
+  const [form, setForm] = useState({ name: "", subject: "", email: "", password: "", confirm: "" });
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm({ ...form, [k]: e.target.value });
+
+  async function register(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (form.password.length < 8) return setError("비밀번호는 8자 이상으로 정한다.");
+    if (form.password !== form.confirm) return setError("비밀번호 확인이 일치하지 않는다.");
+    setBusy(true);
+    try {
+      const d = await api<{ status: string }>("/api/teacher/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: form.name, subject: form.subject, email: form.email, password: form.password }),
+      });
+      setDone(
+        d.status === "approved"
+          ? "등록되었습니다. 이미 승인된 이메일이므로 바로 로그인할 수 있습니다."
+          : "등록 신청이 접수되었습니다. 관리자가 승인하면 로그인해 사용할 수 있습니다.",
+      );
+      setForm({ name: "", subject: "", email: "", password: "", confirm: "" });
+    } catch (e) {
+      setError(msg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <div className="card" style={{ maxWidth: 460 }}>
+        <div className="success">{done}</div>
+        <button className="btn" onClick={onDone}>로그인 화면으로</button>
+      </div>
+    );
+  }
+  return (
+    <form className="card" onSubmit={register} style={{ maxWidth: 460 }}>
+      <div className="row">
+        <div>
+          <label>이름</label>
+          <input type="text" value={form.name} onChange={set("name")} required />
+        </div>
+        <div>
+          <label>담당 교과</label>
+          <select value={form.subject} onChange={set("subject")} required>
+            <option value="" disabled>선택</option>
+            {["국어", "수학", "영어", "사회", "과학", "기타"].map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </div>
+      </div>
+      <label>이메일</label>
+      <input type="email" value={form.email} onChange={set("email")} autoComplete="username" required />
+      <label>비밀번호 (8자 이상)</label>
+      <input type="password" value={form.password} onChange={set("password")} autoComplete="new-password" required />
+      <label>비밀번호 확인</label>
+      <input type="password" value={form.confirm} onChange={set("confirm")} autoComplete="new-password" required />
+      {error && <div className="error">{error}</div>}
+      <button className="btn primary full" disabled={busy}>{busy ? "등록 중…" : "등록 신청"}</button>
+    </form>
+  );
+}
+
+function Waiting({ me, onLogout, onRetry }: { me: Me; onLogout: () => void; onRetry: () => void }) {
+  const text =
+    me.status === "pending"
+      ? "등록 신청이 접수되었습니다. 관리자가 승인하면 교사 화면을 사용할 수 있습니다."
+      : me.status === "rejected"
+        ? "등록이 승인되지 않았습니다. 관리자에게 문의하세요."
+        : "교사 명단에 없는 계정입니다. 관리자에게 문의하세요.";
+  return (
     <>
       <h1>🔐 교사 관리</h1>
-      <p className="caption">교사 계정은 관리자가 Supabase에서 만들어 준다. 계정이 없으면 담당 선생님께 요청한다.</p>
-      <form className="card" onSubmit={login} style={{ maxWidth: 420 }}>
-        <label>이메일</label>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
-        <label>비밀번호</label>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-        {error && <div className="error">{error}</div>}
-        <button className="btn primary full" disabled={busy}>{busy ? "로그인 중…" : "로그인"}</button>
-      </form>
+      <div className="card" style={{ maxWidth: 520 }}>
+        <p className="caption">{me.email}</p>
+        <div className={me.status === "pending" ? "info" : "error"}>{text}</div>
+        <div className="inline">
+          <button className="btn" onClick={onRetry}>승인 여부 다시 확인</button>
+          <button className="btn" onClick={onLogout}>로그아웃</button>
+        </div>
+      </div>
     </>
   );
 }
 
-const TABS = ["학급 분석", "CSV 일괄 입력", "시험 PDF 등록", "시험 설정"] as const;
+const TABS = ["학급 분석", "CSV 일괄 입력", "시험 PDF 등록", "시험 설정", "교사 승인"] as const;
 
-function Dashboard({ me, onLogout }: { me: { email: string; claude: boolean }; onLogout: () => void }) {
+function Dashboard({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("학급 분석");
   const [exams, setExams] = useState<ExamRow[]>([]);
   const [error, setError] = useState("");
@@ -111,12 +213,12 @@ function Dashboard({ me, onLogout }: { me: { email: string; claude: boolean }; o
       <div className="inline" style={{ justifyContent: "space-between" }}>
         <h1>📊 교사 관리</h1>
         <div className="inline">
-          <span className="caption" style={{ margin: 0 }}>{me.email}</span>
+          <span className="caption" style={{ margin: 0 }}>{me.name ? `${me.name} · ` : ""}{me.email}{me.isAdmin ? " · 관리자" : ""}</span>
           <button className="btn" onClick={onLogout}>로그아웃</button>
         </div>
       </div>
       <div className="tabs">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t !== "교사 승인" || me.isAdmin).map((t) => (
           <button key={t} className={`tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
@@ -125,6 +227,7 @@ function Dashboard({ me, onLogout }: { me: { email: string; claude: boolean }; o
       {tab === "CSV 일괄 입력" && <CsvTab exams={exams} />}
       {tab === "시험 PDF 등록" && <RegisterTab claude={me.claude} onSaved={reload} />}
       {tab === "시험 설정" && <SettingsTab exams={exams} onChanged={reload} />}
+      {tab === "교사 승인" && me.isAdmin && <TeachersTab me={me} />}
     </>
   );
 }
@@ -569,6 +672,103 @@ function SettingsTab({ exams, onChanged }: { exams: ExamRow[]; onChanged: () => 
       )}
       {note && <div className="success">{note}</div>}
       {error && <div className="error">{error}</div>}
+    </>
+  );
+}
+
+type TeacherInfo = {
+  email: string;
+  name: string;
+  subject: string;
+  status: "pending" | "approved" | "rejected";
+  is_admin: boolean;
+  created_at: string;
+  approved_by: string | null;
+  registered: boolean;
+};
+
+const STATUS_LABEL = { pending: "승인 대기", approved: "승인", rejected: "거절" };
+
+function TeachersTab({ me }: { me: Me }) {
+  const [list, setList] = useState<TeacherInfo[]>([]);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    api<{ teachers: TeacherInfo[] }>("/api/admin/teachers")
+      .then((d) => setList(d.teachers))
+      .catch((e) => setError(msg(e)));
+  }, []);
+  useEffect(load, [load]);
+
+  async function patch(email: string, body: Record<string, unknown>) {
+    setError("");
+    try {
+      await api(`/api/admin/teachers/${encodeURIComponent(email)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      load();
+    } catch (e) {
+      setError(msg(e));
+    }
+  }
+
+  async function remove(t: TeacherInfo) {
+    if (!confirm(`${t.name || t.email} 선생님의 등록과 로그인 계정을 삭제한다. 계속할까?`)) return;
+    setError("");
+    try {
+      await api(`/api/admin/teachers/${encodeURIComponent(t.email)}`, { method: "DELETE" });
+      load();
+    } catch (e) {
+      setError(msg(e));
+    }
+  }
+
+  const pending = list.filter((t) => t.status === "pending");
+  return (
+    <>
+      <div className="inline" style={{ justifyContent: "space-between" }}>
+        <p className="caption" style={{ margin: 0 }}>
+          승인 대기 {pending.length}명 · 전체 {list.length}명
+        </p>
+        <button className="btn" onClick={load}>새로고침</button>
+      </div>
+      {error && <div className="error">{error}</div>}
+      <table style={{ marginTop: 12 }}>
+        <thead>
+          <tr><th>이름</th><th>교과</th><th>이메일</th><th>신청일</th><th>상태</th><th>관리</th></tr>
+        </thead>
+        <tbody>
+          {list.map((t) => (
+            <tr key={t.email} className={t.status === "pending" ? "pending" : ""}>
+              <td>{t.name || "-"}{t.is_admin && <span className="badge">관리자</span>}</td>
+              <td>{t.subject || "-"}</td>
+              <td>{t.email}{!t.registered && <div className="caption" style={{ margin: 0 }}>계정 미생성</div>}</td>
+              <td>{new Date(t.created_at).toLocaleDateString("ko-KR")}</td>
+              <td><span className={`status ${t.status}`}>{STATUS_LABEL[t.status]}</span></td>
+              <td>
+                <div className="inline" style={{ gap: 6 }}>
+                  {t.status !== "approved" && (
+                    <button className="btn primary sm" onClick={() => patch(t.email, { status: "approved" })}>승인</button>
+                  )}
+                  {t.status !== "rejected" && t.email !== me.email && (
+                    <button className="btn sm" onClick={() => patch(t.email, { status: "rejected" })}>
+                      {t.status === "approved" ? "승인 취소" : "거절"}
+                    </button>
+                  )}
+                  {t.status === "approved" && t.email !== me.email && (
+                    <button className="btn sm" onClick={() => patch(t.email, { isAdmin: !t.is_admin })}>
+                      {t.is_admin ? "관리자 해제" : "관리자 지정"}
+                    </button>
+                  )}
+                  {t.email !== me.email && <button className="btn sm" onClick={() => remove(t)}>삭제</button>}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 }

@@ -81,3 +81,126 @@ details { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px;
 summary { cursor: pointer; font-weight: 600; }
 .inline { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .check { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+
+/* ───────── OMR 답안지 ───────── */
+.omr-card {
+  --omr: #d9455f;          /* 답안지 인쇄색 */
+  --omr-soft: #fdeef1;     /* 문번 칸 바탕 */
+  --omr-line: #efb3bf;
+  --ink-mark: #16181d;     /* 사인펜 */
+  display: flex;
+  margin: 20px 0;
+  background: #fff;
+  border: 2px solid var(--omr);
+  border-radius: 6px;
+  box-shadow: 0 1px 0 #fff inset, 0 8px 24px rgba(217, 69, 95, 0.08);
+  font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  color: var(--omr);
+  overflow: hidden;
+}
+.omr-timing {
+  width: 22px; flex: none; display: flex; flex-direction: column;
+  justify-content: space-between; padding: 14px 0; align-items: center;
+  border-right: 1px solid var(--omr-line); background: #fff;
+}
+.omr-timing i { display: block; width: 12px; height: 5px; background: var(--ink-mark); }
+.omr-body { flex: 1; padding: 16px 18px 20px; min-width: 0; }
+.omr-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.omr-kicker { font-size: 0.75rem; letter-spacing: 0.2em; }
+.omr-name { font-size: 1.6rem; font-weight: 800; letter-spacing: 0.15em; line-height: 1.2; }
+.omr-exam { font-size: 0.9rem; color: #7a2a39; margin-top: 2px; }
+.omr-score {
+  width: 92px; height: 92px; border: 3px solid var(--omr); border-radius: 50%;
+  display: flex; align-items: baseline; justify-content: center; padding-top: 22px;
+  transform: rotate(-8deg); color: var(--omr);
+}
+.omr-score b { font-size: 2rem; font-family: "Nanum Pen Script", "Segoe Print", cursive; }
+.omr-score span { font-size: 0.9rem; margin-left: 2px; }
+
+.omr-fields {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 14px 0 16px;
+  border: 1.5px solid var(--omr);
+}
+.omr-field { display: flex; min-width: 0; margin: 0; border-right: 1px solid var(--omr-line); }
+.omr-field:last-child { border-right: none; }
+.omr-field-label {
+  flex: none; width: 74px; display: flex; align-items: center; justify-content: center;
+  background: var(--omr-soft); border-right: 1px solid var(--omr-line);
+  font-size: 0.85rem; font-weight: 700;
+}
+.omr-field-value {
+  flex: 1; min-width: 0; border: none; border-radius: 0; background: #fff;
+  padding: 10px; font: inherit; font-size: 1.05rem; color: var(--ink-mark);
+  display: flex; align-items: center;
+}
+input.omr-field-value:focus { outline: 2px solid var(--omr); outline-offset: -2px; }
+input.omr-field-value::placeholder { color: #e2a3ae; }
+@media (max-width: 640px) {
+  .omr-fields { grid-template-columns: minmax(0, 1fr); }
+  .omr-field { border-right: none; border-bottom: 1px solid var(--omr-line); }
+  .omr-field:last-child { border-bottom: none; }
+}
+
+.omr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(232px, 1fr)); gap: 14px; }
+.omr-col { border: 1.5px solid var(--omr); align-self: start; }
+.omr-col-head {
+  display: grid; grid-template-columns: 46px 1fr; background: var(--omr); color: #fff;
+  font-size: 0.8rem; font-weight: 700; text-align: center;
+}
+.omr-col-head span { padding: 5px 0; }
+.omr-col-head span:first-child { border-right: 1px solid #fff; }
+.omr-row { display: grid; grid-template-columns: 46px 1fr; border-bottom: 1px solid var(--omr-line); }
+.omr-row:last-child { border-bottom: none; }
+.omr-row.group-end { border-bottom: 2px solid var(--omr); }
+.omr-row.group-end:last-child { border-bottom: none; }
+.omr-num {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  background: var(--omr-soft); border-right: 1px solid var(--omr); font-weight: 700; font-size: 0.95rem;
+}
+.omr-bubbles { display: flex; justify-content: space-around; align-items: center; padding: 6px 6px; }
+
+.bubble {
+  position: relative; width: 20px; height: 32px; padding: 0; border: 1.4px solid var(--omr);
+  border-radius: 50%; background: #fff; color: var(--omr); cursor: pointer;
+  font-size: 0.72rem; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  transition: transform 0.08s ease;
+}
+.bubble:hover:not(:disabled) { background: var(--omr-soft); }
+.bubble:active:not(:disabled) { transform: scale(0.92); }
+.bubble:focus-visible { outline: 2px solid #2b6cb0; outline-offset: 2px; }
+.bubble:disabled { cursor: default; }
+/* 사인펜으로 칠한 모양: 살짝 삐져나온 진한 타원 */
+.bubble.marked { border-color: var(--ink-mark); color: transparent; }
+.bubble.marked::after {
+  content: ""; position: absolute; inset: -2px -1px;
+  background: var(--ink-mark); border-radius: 48% 52% 50% 50% / 46% 50% 50% 54%;
+  animation: omr-ink 0.12s ease-out;
+}
+@keyframes omr-ink { from { transform: scale(0.4); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+/* 채점: 틀린 문항의 정답 칸에 빨간 동그라미 */
+.bubble.answer::before {
+  content: ""; position: absolute; inset: -6px -5px; border: 2px solid #e11d2e; border-radius: 50%;
+  z-index: 1;
+}
+/* 채점 표시: 정답은 빨간 O, 오답은 빗금 */
+.omr-grade { position: absolute; inset: 3px; pointer-events: none; }
+.omr-grade.ok { border: 2.5px solid #e11d2e; border-radius: 50%; }
+.omr-grade.no::before, .omr-grade.no::after {
+  content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2.5px; background: #e11d2e;
+}
+.omr-grade.no::before { transform: rotate(35deg); }
+.omr-grade.no::after { display: none; }
+
+.omr-notice { font-size: 0.78rem; color: #9b4a58; margin-top: 12px; }
+.omr-progress { margin-top: 10px; font-size: 0.85rem; color: #7a2a39; text-align: right; }
+.omr-submit { background: var(--omr) !important; border-color: var(--omr) !important; }
+@media (max-width: 640px) { .omr-body { padding: 12px; } .omr-timing { width: 14px; } .omr-timing i { width: 8px; } }
+
+/* 교사 승인 표 */
+.btn.sm { padding: 5px 10px; font-size: 0.82rem; }
+tr.pending td { background: #fffbea; }
+.status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; }
+.status.pending { background: #fff3c4; color: #8a5a00; }
+.status.approved { background: #e3f6e8; color: #1f6b35; }
+.status.rejected { background: #fde4e6; color: #a12234; }
+.badge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #e8eef7; color: #1f4e79; font-size: 0.72rem; }
