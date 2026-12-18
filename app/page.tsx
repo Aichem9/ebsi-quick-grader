@@ -131,10 +131,12 @@ export default function StudentPage() {
             onClassName={setClassName}
             onStudentCode={setStudentCode}
             onMark={(n, c) => {
-              const next = { ...answers };
-              if (next[n] === c) delete next[n];
-              else next[n] = c;
-              setAnswers(next);
+              setAnswers((prev) => {
+                const next = { ...prev };
+                if (next[n] === c) delete next[n];
+                else next[n] = c;
+                return next;
+              });
               setResult(null);
             }}
             footer={
